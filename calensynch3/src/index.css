@@ -1,0 +1,64 @@
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;800&family=Inter:wght@300;400;500;600&family=Outfit:wght@200;300;400;500;600&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --font-headline: "Playfair Display", serif;
+  --font-body: "Outfit", sans-serif;
+  --font-label: "Outfit", sans-serif;
+  
+  --color-surface: #050807;
+  --color-on-surface: #e2e8e5;
+  --color-primary: #b8e2d1;
+  --color-primary-container: #0f3629;
+  --color-on-primary-container: #b8e2d1;
+  --color-secondary: #a2d9c0;
+  --color-secondary-container: #0a4530;
+  --color-tertiary: #d4af37;
+  --color-surface-container: #0d1613;
+  --color-surface-container-high: #14211d;
+  --color-surface-container-low: #090f0d;
+  --color-on-surface-variant: #94a39d;
+  --color-outline-variant: #2d3a35;
+  --color-error: #ffb4ab;
+  
+  --radius-DEFAULT: 0.125rem;
+  --radius-lg: 0.5rem;
+  --radius-xl: 1rem;
+}
+
+@layer base {
+  body {
+    @apply bg-surface text-on-surface font-body antialiased;
+  }
+}
+
+@layer utilities {
+  .material-symbols-outlined {
+    font-variation-settings: 'FILL' 0, 'wght' 300, 'GRAD' 0, 'opsz' 24;
+  }
+  
+  .serif-accent {
+    @apply font-headline;
+  }
+  
+  .luxury-text-spacing {
+    letter-spacing: 0.18em;
+  }
+  
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  
+  .bg-forest-deep {
+    background-color: #0d1613;
+  }
+  
+  .bg-forest-mid {
+    background-color: #14211d;
+  }
+}

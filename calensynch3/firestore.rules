@@ -1,0 +1,185 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Document ID: {userId}
+    // Fields:
+    //   - uid: string (required)
+    //   - email: string (required)
+    //   - displayName: string (optional)
+    //   - photoURL: string (optional)
+    //   - examReminders: bool (optional)
+    //   - deadlineReminders: bool (optional)
+    //   - timezone: string (optional)
+    //
+    // Collection: universities
+    // Document ID: {universityId}
+    // Fields:
+    //   - userId: string (required)
+    //   - name: string (required)
+    //   - country: string (required)
+    //   - studentId: string (optional)
+    //   - graduationYear: string (optional)
+    //   - isPrimary: bool (optional)
+    //   - createdAt: timestamp (required)
+    //
+    // Collection: deadlines
+    // Document ID: {deadlineId}
+    // Fields:
+    //   - userId: string (required)
+    //   - title: string (required)
+    //   - course: string (required)
+    //   - universityId: string (required)
+    //   - universityName: string (optional)
+    //   - dueDate: timestamp (required)
+    //   - status: string (required, enum: ['pending', 'submitted'])
+    //   - notes: string (optional)
+    //   - createdAt: timestamp (required)
+    //
+    // Collection: exams
+    // Document ID: {examId}
+    // Fields:
+    //   - userId: string (required)
+    //   - module: string (required)
+    //   - universityId: string (required)
+    //   - universityName: string (optional)
+    //   - examDate: timestamp (required)
+    //   - location: string (optional)
+    //   - status: string (required, enum: ['upcoming', 'completed'])
+    //   - notes: string (optional)
+    //   - createdAt: timestamp (required)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isDocOwner() {
+      return isAuthenticated() && request.auth.uid == resource.data.userId;
+    }
+
+    function isNewDocOwner() {
+      return isAuthenticated() && request.auth.uid == request.resource.data.userId;
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidString(field, maxLen) {
+      return request.resource.data[field] is string && request.resource.data[field].size() <= maxLen;
+    }
+
+    function isValidOptionalString(field, maxLen) {
+      return !(field in request.resource.data) || (request.resource.data[field] is string && request.resource.data[field].size() <= maxLen);
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidUser() {
+      return hasOnlyAllowedFields(['uid', 'email', 'displayName', 'photoURL', 'examReminders', 'deadlineReminders', 'timezone']) &&
+             request.resource.data.uid == request.auth.uid &&
+             isValidEmail(request.resource.data.email) &&
+             isValidOptionalString('displayName', 100) &&
+             isValidOptionalString('photoURL', 1000) &&
+             (!( 'examReminders' in request.resource.data) || request.resource.data.examReminders is bool) &&
+             (!( 'deadlineReminders' in request.resource.data) || request.resource.data.deadlineReminders is bool) &&
+             isValidOptionalString('timezone', 50);
+    }
+
+    function isValidUniversity() {
+      return hasRequiredFields(['userId', 'name', 'country', 'createdAt']) &&
+             hasOnlyAllowedFields(['userId', 'name', 'country', 'studentId', 'graduationYear', 'isPrimary', 'createdAt']) &&
+             isNewDocOwner() &&
+             isValidString('name', 200) &&
+             isValidString('country', 100) &&
+             isValidOptionalString('studentId', 50) &&
+             isValidOptionalString('graduationYear', 4) &&
+             (!( 'isPrimary' in request.resource.data) || request.resource.data.isPrimary is bool) &&
+             request.resource.data.createdAt is timestamp;
+    }
+
+    function isValidDeadline() {
+      return hasRequiredFields(['userId', 'title', 'course', 'universityId', 'dueDate', 'status', 'createdAt']) &&
+             hasOnlyAllowedFields(['userId', 'title', 'course', 'universityId', 'universityName', 'dueDate', 'status', 'notes', 'createdAt']) &&
+             isNewDocOwner() &&
+             isValidString('title', 200) &&
+             isValidString('course', 200) &&
+             isValidString('universityId', 100) &&
+             isValidOptionalString('universityName', 200) &&
+             request.resource.data.dueDate is timestamp &&
+             request.resource.data.status in ['pending', 'submitted'] &&
+             isValidOptionalString('notes', 1000) &&
+             request.resource.data.createdAt is timestamp;
+    }
+
+    function isValidExam() {
+      return hasRequiredFields(['userId', 'module', 'universityId', 'examDate', 'status', 'createdAt']) &&
+             hasOnlyAllowedFields(['userId', 'module', 'universityId', 'universityName', 'examDate', 'location', 'status', 'notes', 'createdAt']) &&
+             isNewDocOwner() &&
+             isValidString('module', 200) &&
+             isValidString('universityId', 100) &&
+             isValidOptionalString('universityName', 200) &&
+             request.resource.data.examDate is timestamp &&
+             isValidOptionalString('location', 200) &&
+             request.resource.data.status in ['upcoming', 'completed'] &&
+             isValidOptionalString('notes', 1000) &&
+             request.resource.data.createdAt is timestamp;
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidUser();
+      allow update: if isOwner(userId) && isValidUser();
+    }
+
+    match /universities/{universityId} {
+      allow read: if isDocOwner();
+      allow create: if isNewDocOwner() && isValidUniversity();
+      allow update: if isDocOwner() && isNewDocOwner() && isValidUniversity();
+      allow delete: if isDocOwner();
+    }
+
+    match /deadlines/{deadlineId} {
+      allow read: if isDocOwner();
+      allow create: if isNewDocOwner() && isValidDeadline();
+      allow update: if isDocOwner() && isNewDocOwner() && isValidDeadline();
+      allow delete: if isDocOwner();
+    }
+
+    match /exams/{examId} {
+      allow read: if isDocOwner();
+      allow create: if isNewDocOwner() && isValidExam();
+      allow update: if isDocOwner() && isNewDocOwner() && isValidExam();
+      allow delete: if isDocOwner();
+    }
+  }
+}
